@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WolverineMed — TCCC Training Simulator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #111;
+      color: #ddd;
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── TITLE SCREEN ── */
+    #title-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: linear-gradient(rgba(0,0,0,.72), rgba(0,0,0,.72)),
+                  url('ambush-airway-check.jpg') center / cover no-repeat;
+      text-align: center;
+      padding: 2rem;
+    }
+    #title-screen h1 {
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      color: #8bc34a;
+      text-transform: uppercase;
+      letter-spacing: .5rem;
+      text-shadow: 0 0 30px rgba(139,195,74,.4);
+      margin-bottom: .4rem;
+    }
+    #title-screen .subtitle {
+      font-size: clamp(.85rem, 2vw, 1.1rem);
+      color: #888;
+      letter-spacing: .25rem;
+      margin-bottom: 2.5rem;
+    }
+    .warning-box {
+      background: rgba(255,100,0,.12);
+      border: 1px solid #ff6400;
+      color: #ff9050;
+      font-size: .82rem;
+      line-height: 1.7;
+      padding: 1rem 1.8rem;
+      max-width: 560px;
+      margin-bottom: 2.5rem;
+    }
+    .march-banner {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+    .march-letter {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .3rem;
+    }
+    .march-letter span:first-child {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #8bc34a;
+    }
+    .march-letter span:last-child {
+      font-size: .62rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: .1rem;
+      text-align: center;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      background: transparent;
+      border: 1px solid #8bc34a;
+      color: #8bc34a;
+      padding: .7rem 2.2rem;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: .9rem;
+      text-transform: uppercase;
+      letter-spacing: .15rem;
+      transition: all .2s;
+    }
+    .btn:hover { background: #8bc34a; color: #000; }
+    .btn-dim { border-color: #555; color: #555; }
+    .btn-dim:hover { background: #555; color: #000; }
+
+    /* ── GAME SCREEN ── */
+    #game-screen {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* HUD */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .5rem;
+      padding: .6rem 1.4rem;
+      background: #0a0a0a;
+      border-bottom: 1px solid #222;
+      font-size: .78rem;
+    }
+    .hud-vitals { display: flex; gap: 1.4rem; }
+    .vital { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+    .vital-label { font-size: .6rem; color: #555; text-transform: uppercase; letter-spacing: .1rem; }
+    .vital-value { font-size: 1rem; font-weight: bold; transition: color .5s; }
+    .vital-value.good     { color: #8bc34a; }
+    .vital-value.moderate { color: #ffc107; }
+    .vital-value.critical { color: #f44336; }
+
+    .hud-center { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+    .status-bar { width: 180px; height: 7px; background: #222; border-radius: 4px; overflow: hidden; }
+    .status-bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease, background .6s ease; }
+
+    .hud-phase {
+      color: #8bc34a;
+      font-size: .72rem;
+      letter-spacing: .15rem;
+      text-align: right;
+    }
+
+    /* Scene image */
+    .scene-image {
+      position: relative;
+      width: 100%;
+      height: clamp(220px, 48vh, 480px);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .scene-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 30%;
+      transition: opacity .4s ease;
+    }
+    .scene-image::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(transparent 50%, #111 100%);
+      pointer-events: none;
+    }
+
+    /* Scene content */
+    .scene-content {
+      flex: 1;
+      padding: 1.4rem 1.6rem 2rem;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .situation {
+      font-size: clamp(.82rem, 2vw, .95rem);
+      line-height: 1.8;
+      color: #bbb;
+      border-left: 3px solid #8bc34a;
+      padding-left: 1rem;
+      margin-bottom: 1.6rem;
+    }
+    .choices-label {
+      font-size: .65rem;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: .2rem;
+      margin-bottom: .7rem;
+    }
+    .choices {
+      display: grid;
+      gap: .65rem;
+    }
+    .choice-btn {
+      background: rgba(255,255,255,.03);
+      border: 1px solid #2a2a2a;
+      color: #bbb;
+      padding: .8rem 1rem;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: clamp(.78rem, 1.8vw, .88rem);
+      text-align: left;
+      line-height: 1.5;
+      transition: all .18s;
+    }
+    .choice-btn:hover:not(:disabled) {
+      background: rgba(139,195,74,.08);
+      border-color: #8bc34a;
+      color: #fff;
+    }
+    .choice-btn:disabled { opacity: .5; cursor: default; }
+    .choice-btn .key { color: #8bc34a; font-weight: bold; margin-right: .5rem; }
+
+    /* Feedback flash */
+    #feedback {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 60;
+      background: rgba(0,0,0,.92);
+      border: 1px solid;
+      padding: 1rem 1.8rem;
+      font-size: .88rem;
+      line-height: 1.6;
+      max-width: min(440px, 90vw);
+      text-align: center;
+    }
+    #feedback.correct   { border-color: #8bc34a; color: #8bc34a; }
+    #feedback.incorrect { border-color: #f44336; color: #f44336; }
+    #feedback.neutral   { border-color: #ffc107; color: #ffc107; }
+
+    /* Result overlay */
+    #result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #result-overlay > img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .result-overlay-bg {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.78);
+    }
+    .result-content {
+      position: relative;
+      z-index: 1;
+      background: rgba(10,10,10,.9);
+      border: 1px solid #2a2a2a;
+      padding: 2rem 2.4rem;
+      max-width: min(620px, 94vw);
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .result-title {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      text-transform: uppercase;
+      letter-spacing: .3rem;
+      margin-bottom: .8rem;
+    }
+    .result-title.survive { color: #8bc34a; }
+    .result-title.kia     { color: #f44336; }
+    .result-narration {
+      font-size: .9rem;
+      line-height: 1.8;
+      color: #aaa;
+      margin-bottom: 1.4rem;
+      border-bottom: 1px solid #222;
+      padding-bottom: 1.4rem;
+    }
+    .score-breakdown { font-size: .78rem; margin-bottom: 1.4rem; }
+    .score-breakdown strong { color: #888; display: block; margin-bottom: .6rem; }
+    .score-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: .5rem;
+      padding: .3rem 0;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .score-item span:first-child { flex: 1; color: #777; }
+    .score-item.good span:last-child { color: #8bc34a; }
+    .score-item.bad  span:last-child { color: #f44336; }
+    .score-item.zero span:last-child { color: #555; }
+    .score-total {
+      display: flex;
+      justify-content: space-between;
+      margin-top: .8rem;
+      padding-top: .8rem;
+      border-top: 1px solid #333;
+      color: #ddd;
+      font-weight: bold;
+    }
+    .result-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    /* Responsive layout adjustments */
+    @media (max-width: 500px) {
+      .march-banner { gap: .8rem; }
+      .march-letter span:first-child { font-size: 1.4rem; }
+      .hud-vitals { gap: .8rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     TITLE SCREEN
+════════════════════════════════════ -->
+<div id="title-screen">
+  <h1>WolverineMed</h1>
+  <div class="subtitle">TCCC Training Simulator</div>
+
+  <div class="march-banner">
+    <div class="march-letter"><span>M</span><span>Massive<br>Hemorrhage</span></div>
+    <div class="march-letter"><span>A</span><span>Airway</span></div>
+    <div class="march-letter"><span>R</span><span>Respiration</span></div>
+    <div class="march-letter"><span>C</span><span>Circulation</span></div>
+    <div class="march-letter"><span>H</span><span>Hypothermia</span></div>
+  </div>
+
+  <div class="warning-box">
+    ⚠ FOR TRAINING PURPOSES ONLY<br>
+    This simulator is based on Tactical Combat Casualty Care (TCCC) protocols.
+    Content depicts combat trauma scenarios. Not a substitute for formal TCCC certification.
+  </div>
+
+  <button class="btn" onclick="startGame()">▶ Begin Training</button>
+</div>
+
+<!-- ═══════════════════════════════════
+     GAME SCREEN
+════════════════════════════════════ -->
+<div id="game-screen">
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-vitals">
+      <div class="vital">
+        <span class="vital-label">HR</span>
+        <span class="vital-value good" id="hud-hr">110</span>
+      </div>
+      <div class="vital">
+        <span class="vital-label">BP</span>
+        <span class="vital-value good" id="hud-bp">100/70</span>
+      </div>
+      <div class="vital">
+        <span class="vital-label">SpO₂</span>
+        <span class="vital-value good" id="hud-spo2">96%</span>
+      </div>
+      <div class="vital">
+        <span class="vital-label">GCS</span>
+        <span class="vital-value good" id="hud-gcs">14</span>
+      </div>
+    </div>
+    <div class="hud-center">
+      <span class="vital-label">Patient Status</span>
+      <div class="status-bar">
+        <div class="status-bar-fill" id="status-fill" style="width:80%;background:#8bc34a;"></div>
+      </div>
+    </div>
+    <div class="hud-phase" id="hud-phase">CARE UNDER FIRE</div>
+  </div>
+
+  <!-- Image -->
+  <div class="scene-image">
+    <img id="scene-img" src="" alt="Scene" />
+  </div>
+
+  <!-- Narrative + Choices -->
+  <div class="scene-content">
+    <div class="situation" id="situation-text"></div>
+    <div class="choices-label">Select Action — or press A / B / C / D</div>
+    <div class="choices" id="choices-container"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     FEEDBACK FLASH
+════════════════════════════════════ -->
+<div id="feedback"></div>
+
+<!-- ═══════════════════════════════════
+     RESULT OVERLAY
+════════════════════════════════════ -->
+<div id="result-overlay">
+  <img id="result-bg-img" src="" alt="" />
+  <div class="result-overlay-bg"></div>
+  <div class="result-content">
+    <div class="result-title" id="result-title"></div>
+    <div class="result-narration" id="result-narration"></div>
+    <div class="score-breakdown" id="score-breakdown"></div>
+    <div class="result-actions">
+      <button class="btn" onclick="startGame()">↺ Retry Mission</button>
+      <button class="btn btn-dim" onclick="goTitle()">⌂ Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════════
+let score = 0;
+let decisions = [];
+
+// ═══════════════════════════════════════════════════════════
+//  SCENE GRAPH
+// ═══════════════════════════════════════════════════════════
+const SCENES = {
+
+  // ── 1: INITIAL CONTACT ──────────────────────────────────
+  s1_contact: {
+    image: 'ambush-airway-check.jpg',
+    phase: 'CARE UNDER FIRE',
+    situation:
+      'Your patrol vehicle takes fire. PFC Martinez — 23 years old — is down in the roadside ditch with a gunshot wound to the right thigh. ' +
+      'Blood is pooling rapidly. He is conscious and yelling. The squad is returning fire. You reach him under suppressed contact. ' +
+      'What is your FIRST action?',
+    choices: [
+      {
+        text: 'Apply tourniquet — high and tight, above the wound',
+        delta: +18,
+        correct: true,
+        feedback: 'CORRECT — Massive hemorrhage is the #1 preventable cause of combat death. TQ immediately.',
+        next: 's2_tq_good',
+      },
+      {
+        text: 'Check airway and breathing first (A in MARCH)',
+        delta: -15,
+        correct: false,
+        feedback: 'INCORRECT — Active arterial bleed takes absolute priority. "M" in MARCH comes before "A" for a reason.',
+        next: 's2_tq_late',
+      },
+      {
+        text: 'Apply direct pressure and call for MEDEVAC',
+        delta: -10,
+        correct: false,
+        feedback: 'INCORRECT — Direct pressure alone cannot control an arterial bleed. Apply the tourniquet immediately.',
+        next: 's2_tq_late',
+      },
+      {
+        text: 'Perform a quick head-to-toe assessment first',
+        delta: -20,
+        correct: false,
+        feedback: 'INCORRECT — Every second of delay is blood lost. Hemorrhage control is the immediate priority.',
+        next: 's2_tq_late',
+      },
+    ],
+  },
+
+  // ── 2a: TQ APPLIED CORRECTLY ────────────────────────────
+  s2_tq_good: {
+    image: 'ambush-tq-applied.jpg',
+    phase: 'CARE UNDER FIRE',
+    situation:
+      'You apply the CAT tourniquet 2–3 inches above the wound. Tighten until the bleeding stops — note the time on the band: 14:32. ' +
+      'Martinez winces sharply but the bleed is controlled. He is pale but still talking. You move him behind the vehicle. ' +
+      'Next step?',
+    choices: [
+      {
+        text: 'Assess and manage airway (A in MARCH)',
+        delta: +10,
+        correct: true,
+        feedback: 'CORRECT — Hemorrhage controlled. Airway is next in the MARCH sequence.',
+        next: 's3_airway',
+      },
+      {
+        text: 'Skip to chest assessment — he seems to be breathing fine',
+        delta: -8,
+        correct: false,
+        feedback: 'NOT OPTIMAL — Airway must be confirmed before assessing respiration. Skipping steps risks missing obstructions.',
+        next: 's3_airway_skipped',
+      },
+      {
+        text: 'Administer morphine for pain management',
+        delta: -12,
+        correct: false,
+        feedback: 'INCORRECT — Pain management is not a priority right now. Follow MARCH — next is Airway.',
+        next: 's3_airway',
+      },
+      {
+        text: 'Check for additional wounds (full secondary survey)',
+        delta: -5,
+        correct: false,
+        feedback: 'NOT OPTIMAL — Secondary survey comes later. Follow the MARCH sequence systematically.',
+        next: 's3_airway',
+      },
+    ],
+  },
+
+  // ── 2b: TQ APPLIED LATE ─────────────────────────────────
+  s2_tq_late: {
+    image: 'ambush-tq-late.jpg',
+    phase: 'CARE UNDER FIRE',
+    situation:
+      'After wasted time, you finally apply the tourniquet. Martinez has lost significant blood. ' +
+      'He is pale, barely conscious, hands trembling. The TQ is on — but the window you had is partially gone. ' +
+      'Continue MARCH protocol.',
+    choices: [
+      {
+        text: 'Assess and manage airway — next in MARCH',
+        delta: +5,
+        correct: true,
+        feedback: 'CORRECT — Continue with MARCH. Airway is next.',
+        next: 's3_airway',
+      },
+      {
+        text: 'Begin moving him to the CASEVAC point immediately',
+        delta: -8,
+        correct: false,
+        feedback: 'INCORRECT — Do not move a critical casualty before completing initial treatment.',
+        next: 's3_airway',
+      },
+    ],
+  },
+
+  // ── 3: AIRWAY ────────────────────────────────────────────
+  s3_airway: {
+    image: 'ambush-airway-check.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'You assess Martinez\'s airway. He is breathing but making wet, gurgling sounds with each breath. ' +
+      'His head has lolled to the side. GCS is dropping — the blood loss is making him groggy. ' +
+      'How do you manage his airway?',
+    choices: [
+      {
+        text: 'Jaw-thrust / chin-lift, suction if available, clear the airway',
+        delta: +10,
+        correct: true,
+        feedback: 'CORRECT — Manual airway maneuvers are first-line. Gurgling = partial obstruction, must be cleared.',
+        next: 's4_chest',
+      },
+      {
+        text: 'Insert a Nasopharyngeal Airway (NPA)',
+        delta: +8,
+        correct: true,
+        feedback: 'GOOD — NPA is appropriate for semi-conscious casualties with airway compromise.',
+        next: 's4_chest',
+      },
+      {
+        text: 'Place him in the recovery position (on his side)',
+        delta: +3,
+        correct: false,
+        feedback: 'PARTIAL — Recovery position helps drainage but does not definitively secure the airway. Do both.',
+        next: 's4_chest',
+      },
+      {
+        text: 'Leave it — the gurgling is minor, move to chest',
+        delta: -18,
+        correct: false,
+        feedback: 'INCORRECT — Gurgling = partial obstruction. An unmanaged airway will kill him before his wounds do.',
+        next: 's4_chest_airway_missed',
+      },
+    ],
+  },
+
+  // ── 3 (SKIPPED): ─────────────────────────────────────────
+  s3_airway_skipped: {
+    image: 'ambush-chest-assessment.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'You move to the chest assessment without confirming the airway. Martinez begins gurgling. ' +
+      'You recognize the airway is compromised and quickly correct it before continuing. ' +
+      'The delay costs time and stresses the casualty further.',
+    choices: [
+      {
+        text: 'Correct the airway, then continue to chest assessment',
+        delta: +3,
+        correct: true,
+        feedback: 'Recovery — always confirm airway before respiration.',
+        next: 's4_chest',
+      },
+    ],
+  },
+
+  // ── 4a: CHEST ASSESSMENT (normal) ───────────────────────
+  s4_chest: {
+    image: 'ambush-chest-assessment.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'You expose and assess the chest using the MARCH checklist beside you. ' +
+      'Left side has noticeably decreased breath sounds. Trachea appears midline for now. ' +
+      'Martinez grimaces when you press his left chest wall. SpO₂ is dropping to 88%. ' +
+      'Possible tension pneumothorax or open chest wound. What do you do?',
+    choices: [
+      {
+        text: 'Needle decompression — 2nd ICS, midclavicular line, left side',
+        delta: +15,
+        correct: true,
+        feedback: 'CORRECT — Needle decompression is the field treatment for tension pneumothorax. Well executed.',
+        next: 's5_circulation',
+      },
+      {
+        text: 'Apply a vented chest seal to any open entry wounds',
+        delta: +8,
+        correct: true,
+        feedback: 'GOOD — Vented chest seals prevent tension pneumothorax from penetrating wounds.',
+        next: 's5_circulation',
+      },
+      {
+        text: 'Monitor and reassess in a few minutes',
+        delta: -12,
+        correct: false,
+        feedback: 'INCORRECT — Tension pneumothorax is rapidly fatal. Decreased breath sounds + dropping SpO₂ = act now.',
+        next: 's5_circulation_bad',
+      },
+      {
+        text: 'Begin CPR — his breathing is failing',
+        delta: -18,
+        correct: false,
+        feedback: 'INCORRECT — CPR does not treat pneumothorax and is almost never indicated in trauma. Decompress the chest.',
+        next: 's5_circulation_bad',
+      },
+    ],
+  },
+
+  // ── 4b: CHEST (airway missed, casualty deteriorating) ───
+  s4_chest_airway_missed: {
+    image: 'ambush-unresponsive.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'Martinez becomes unresponsive. His breathing is agonal — the unmanaged airway caused hypoxia that is now compounding his blood loss. ' +
+      'You clear the airway and urgently move to chest assessment. The situation has become critical.',
+    choices: [
+      {
+        text: 'Clear airway, assess chest, needle decompression if indicated',
+        delta: +6,
+        correct: true,
+        feedback: 'Corrective action taken. Press on — but time and stability have been lost.',
+        next: 's5_circulation_bad',
+      },
+    ],
+  },
+
+  // ── 5a: CIRCULATION — wound packing (stable path) ───────
+  s5_circulation: {
+    image: 'ambush-packing-critical.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'With chest addressed, you move to circulation. Martinez has a secondary wound — fragmentation through-and-through on his right flank. ' +
+      'It is bleeding steadily. The tourniquet controls his leg; this wound needs separate treatment. ' +
+      'How do you manage it?',
+    choices: [
+      {
+        text: 'Pack wound with hemostatic gauze (Combat Gauze) + 3 min firm pressure',
+        delta: +15,
+        correct: true,
+        feedback: 'CORRECT — Wound packing with hemostatic gauze followed by sustained pressure is the gold standard.',
+        next: 's6_hypothermia',
+      },
+      {
+        text: 'Apply direct pressure with standard gauze',
+        delta: +5,
+        correct: false,
+        feedback: 'PARTIAL — Direct pressure helps but hemostatic gauze is significantly more effective for deep wounds.',
+        next: 's6_hypothermia',
+      },
+      {
+        text: 'Apply a pressure bandage and move on',
+        delta: 0,
+        correct: false,
+        feedback: 'PARTIAL — Pressure bandage without wound packing may be insufficient for a flank wound.',
+        next: 's6_hypothermia',
+      },
+      {
+        text: 'Leave it — the tourniquet is handling his bleeding',
+        delta: -18,
+        correct: false,
+        feedback: 'INCORRECT — The tourniquet only controls the leg. This separate wound requires direct intervention.',
+        next: 's6_hypothermia_bad',
+      },
+    ],
+  },
+
+  // ── 5b: CIRCULATION — bad state ─────────────────────────
+  s5_circulation_bad: {
+    image: 'ambush-packing-failing.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'Martinez\'s condition is deteriorating. Pulse is rapid and weak. He\'s pale and sweating. ' +
+      'A secondary flank wound is still bleeding — it needs immediate attention.',
+    choices: [
+      {
+        text: 'Pack wound with hemostatic gauze + sustained maximum pressure',
+        delta: +10,
+        correct: true,
+        feedback: 'You pack the wound aggressively. There may still be time.',
+        next: 's6_hypothermia_bad',
+      },
+      {
+        text: 'Apply pressure bandage',
+        delta: +3,
+        correct: false,
+        feedback: 'PARTIAL — Wound packing would be significantly more effective here.',
+        next: 's6_hypothermia_bad',
+      },
+    ],
+  },
+
+  // ── 6a: HYPOTHERMIA (stable) ─────────────────────────────
+  s6_hypothermia: {
+    image: 'ambush-hypothermia-preventio.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'Martinez is shivering. His skin is cold and clammy. Blood loss severely increases hypothermia risk. ' +
+      'The lethal triad — hypothermia, acidosis, coagulopathy — will kill him if ignored. ' +
+      'What do you do?',
+    choices: [
+      {
+        text: 'Apply a heat-reflective hypothermia prevention blanket immediately',
+        delta: +10,
+        correct: true,
+        feedback: 'CORRECT — Wrap him in a heat-reflective blanket. The lethal triad starts with hypothermia.',
+        next: 's7_vitals',
+      },
+      {
+        text: 'Cover with your jacket and any available insulation',
+        delta: +4,
+        correct: false,
+        feedback: 'PARTIAL — Better than nothing, but a heat-reflective blanket is significantly more effective.',
+        next: 's7_vitals',
+      },
+      {
+        text: 'Skip hypothermia prevention — focus on wounds',
+        delta: -12,
+        correct: false,
+        feedback: 'INCORRECT — Hypothermia kills. H is not optional in MARCH. Address it.',
+        next: 's7_vitals_bad',
+      },
+      {
+        text: 'Administer warm IV fluids if available',
+        delta: +6,
+        correct: true,
+        feedback: 'GOOD — Warm fluids combat both hypothermia and volume loss simultaneously.',
+        next: 's7_vitals',
+      },
+    ],
+  },
+
+  // ── 6b: HYPOTHERMIA (deteriorating) ─────────────────────
+  s6_hypothermia_bad: {
+    image: 'ambush-severe-shock.jpg',
+    phase: 'TACTICAL FIELD CARE',
+    situation:
+      'Martinez is in severe shock. Pulse is thready and barely palpable. His skin is ashen, cold. ' +
+      'He is on the edge. Apply hypothermia prevention immediately.',
+    choices: [
+      {
+        text: 'Wrap in hypothermia prevention blanket now',
+        delta: +8,
+        correct: true,
+        feedback: 'You apply the blanket. Holding on by a thread — CASEVAC must arrive soon.',
+        next: 's7_vitals_critical',
+      },
+      {
+        text: 'Call CASEVAC immediately — get him moving',
+        delta: +3,
+        correct: false,
+        feedback: 'CASEVAC is critical, but wrap him first. Hypothermia in transit will kill him.',
+        next: 's7_vitals_critical',
+      },
+    ],
+  },
+
+  // ── 7a: REASSESS + HANDOFF (good) ───────────────────────
+  s7_vitals: {
+    image: 'ambush-vitals-chec.jpg',
+    phase: 'TACTICAL EVACUATION CARE',
+    situation:
+      'You reassess Martinez. He is responsive, pale but stable. All wounds are controlled. ' +
+      'You fill out the TCCC card — TQ time, interventions, current vitals. MEDEVAC is 6 minutes out. ' +
+      'What handoff do you give the crew?',
+    choices: [
+      {
+        text: 'Full MIST report: Mechanism · Injuries · Signs · Treatment given',
+        delta: +10,
+        correct: true,
+        feedback: 'CORRECT — MIST handoff ensures seamless continuity of care. Critical for the trauma team.',
+        next: 'outcome_survive',
+      },
+      {
+        text: 'Hand the crew the completed TCCC card',
+        delta: +8,
+        correct: true,
+        feedback: 'GOOD — The TCCC card is the essential paper trail. Include a verbal MIST too if possible.',
+        next: 'outcome_survive',
+      },
+      {
+        text: 'Tell them: "GSW right thigh, TQ applied" and load him up',
+        delta: -5,
+        correct: false,
+        feedback: 'INCOMPLETE — A partial handoff risks gaps in care at the trauma center.',
+        next: 'outcome_survive_partial',
+      },
+    ],
+  },
+
+  // ── 7b: REASSESS + HANDOFF (moderate) ───────────────────
+  s7_vitals_bad: {
+    image: 'ambush-vitals-chec.jpg',
+    phase: 'TACTICAL EVACUATION CARE',
+    situation:
+      'Martinez is weak but holding on. His temperature has dropped further. ' +
+      'MEDEVAC is inbound. You reassess and prepare for handoff.',
+    choices: [
+      {
+        text: 'Full MIST report and present TCCC card to crew',
+        delta: +6,
+        correct: true,
+        feedback: 'Good — proper handoff gives him the best shot at the trauma center.',
+        next: 'outcome_survive_partial',
+      },
+      {
+        text: 'Get him on the bird as fast as possible — no time for paperwork',
+        delta: -3,
+        correct: false,
+        feedback: 'Speed matters, but a rushed handoff can cause critical gaps in his care.',
+        next: 'outcome_survive_partial',
+      },
+    ],
+  },
+
+  // ── 7c: REASSESS + HANDOFF (critical) ───────────────────
+  s7_vitals_critical: {
+    image: 'ambush-severe-shock.jpg',
+    phase: 'TACTICAL EVACUATION CARE',
+    situation:
+      'Martinez is barely conscious. Pulse weak, respirations shallow. He needs a trauma bay in minutes. ' +
+      'MEDEVAC is 4 minutes out. You have done everything you can in the field.',
+    choices: [
+      {
+        text: 'Maintain airway, keep him warm, prepare MIST for crew',
+        delta: +5,
+        correct: true,
+        feedback: 'You keep working for him. Every second counts.',
+        next: 'outcome_critical',
+      },
+      {
+        text: 'Start CPR — he\'s fading',
+        delta: -8,
+        correct: false,
+        feedback: 'INCORRECT — CPR does not treat hemorrhagic shock. Maintain airway patency and warmth.',
+        next: 'outcome_kia',
+      },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════
+//  OUTCOMES
+// ═══════════════════════════════════════════════════════════
+const OUTCOMES = {
+  survive: {
+    image: 'ambush-survive.jpg',
+    title: 'MISSION SUCCESS',
+    cls: 'survive',
+    text:
+      'PFC Martinez reaches the trauma bay alive with stable vitals. Your rapid, correct application of TCCC protocols ' +
+      '— tourniquet first, airway managed, chest decompressed, wound packed, hypothermia prevented, clean MIST handoff — ' +
+      'gave him every advantage. He spends three weeks in recovery and returns to duty. ' +
+      'That is what training is for.',
+  },
+  survive_partial: {
+    image: 'ambush-survive.jpg',
+    title: 'CASUALTY SURVIVED',
+    cls: 'survive',
+    text:
+      'PFC Martinez survives, but procedural gaps and hesitation complicated his care. ' +
+      'He required additional surgery at the trauma center and spent longer in recovery than necessary. ' +
+      'Review the MARCH protocol and MIST reporting. In a real scenario, those gaps cost more.',
+  },
+  critical: {
+    image: 'ambush-survive.jpg',
+    title: 'SURVIVED — CRITICAL',
+    cls: 'survive',
+    text:
+      'Martinez barely made it. Multiple incorrect decisions led to severe hemorrhagic shock and near-fatal hypothermia. ' +
+      'He survived because MEDEVAC arrived in time — not because of optimal care. ' +
+      'Study the MARCH protocol thoroughly and practice under pressure.',
+  },
+  kia: {
+    image: 'ambush-death.jpg',
+    title: 'KILLED IN ACTION',
+    cls: 'kia',
+    text:
+      'PFC Martinez did not survive. A combination of delayed hemorrhage control, missed interventions, and incorrect actions ' +
+      'allowed preventable causes to overwhelm him. ' +
+      'In real combat, correct TCCC decisions directly determine who lives. Review the MARCH protocol — then try again.',
+  },
+};
+
+// ═══════════════════════════════════════════════════════════
+//  VITALS MODEL
+// ═══════════════════════════════════════════════════════════
+function getVitals(sc) {
+  if (sc >= 75) return { hr: 105 + rnd(15), bp: '100/65', spo2: 94 + rnd(4), gcs: 14, level: 'good' };
+  if (sc >= 55) return { hr: 120 + rnd(20), bp: '80/50',  spo2: 88 + rnd(5), gcs: 11, level: 'moderate' };
+  if (sc >= 35) return { hr: 140 + rnd(20), bp: '70/40',  spo2: 80 + rnd(6), gcs:  8, level: 'critical' };
+                return { hr: 158 + rnd(10), bp: '50/30',  spo2: 68 + rnd(5), gcs:  4, level: 'critical' };
+}
+function rnd(n) { return Math.floor(Math.random() * n); }
+
+// ═══════════════════════════════════════════════════════════
+//  GAME ENGINE
+// ═══════════════════════════════════════════════════════════
+let currentScore = 80;
+let gameDecisions = [];
+
+function startGame() {
+  currentScore = 80;
+  gameDecisions = [];
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  loadScene('s1_contact');
+}
+
+function goTitle() {
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('title-screen').style.display = 'flex';
+}
+
+function loadScene(id) {
+  if (id.startsWith('outcome_')) {
+    showOutcome(id.replace('outcome_', ''));
+    return;
+  }
+
+  const scene = SCENES[id];
+  if (!scene) { console.error('Missing scene:', id); return; }
+
+  document.getElementById('scene-img').src = scene.image;
+  document.getElementById('hud-phase').textContent = scene.phase;
+  document.getElementById('situation-text').textContent = scene.situation;
+  refreshHUD();
+
+  const container = document.getElementById('choices-container');
+  container.innerHTML = '';
+  const cols = scene.choices.length <= 2 ? '1fr' : '1fr 1fr';
+  container.style.gridTemplateColumns = cols;
+
+  scene.choices.forEach((choice, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="key">[${String.fromCharCode(65 + i)}]</span>${choice.text}`;
+    btn.onclick = () => pick(choice, scene.choices);
+    container.appendChild(btn);
+  });
+}
+
+function pick(choice, allChoices) {
+  // Disable all buttons
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+
+  // Apply delta
+  currentScore = Math.max(0, Math.min(100, currentScore + choice.delta));
+  gameDecisions.push({ text: choice.text, delta: choice.delta, correct: choice.correct, feedback: choice.feedback });
+
+  // Feedback class
+  const cls = choice.delta > 2 ? 'correct' : choice.delta < -2 ? 'incorrect' : 'neutral';
+  flash(choice.feedback, cls);
+
+  setTimeout(() => {
+    clearFlash();
+    loadScene(choice.next);
+  }, 2200);
+}
+
+function refreshHUD() {
+  const v = getVitals(currentScore);
+  document.getElementById('hud-hr').textContent  = v.hr;
+  document.getElementById('hud-bp').textContent  = v.bp;
+  document.getElementById('hud-spo2').textContent = v.spo2 + '%';
+  document.getElementById('hud-gcs').textContent  = v.gcs;
+  ['hud-hr','hud-bp','hud-spo2','hud-gcs'].forEach(id => {
+    document.getElementById(id).className = 'vital-value ' + v.level;
+  });
+  const fill = document.getElementById('status-fill');
+  fill.style.width = currentScore + '%';
+  fill.style.background = currentScore >= 70 ? '#8bc34a' : currentScore >= 45 ? '#ffc107' : '#f44336';
+}
+
+function flash(msg, cls) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = 'feedback ' + cls;
+  el.style.display = 'block';
+}
+function clearFlash() {
+  document.getElementById('feedback').style.display = 'none';
+}
+
+function showOutcome(type) {
+  // Clamp type based on score
+  if (type === 'survive'         && currentScore < 45) type = 'critical';
+  if (type === 'survive_partial' && currentScore < 35) type = 'critical';
+  if (currentScore < 20) type = 'kia';
+
+  const o = OUTCOMES[type];
+  document.getElementById('result-bg-img').src  = o.image;
+  document.getElementById('result-title').textContent = o.title;
+  document.getElementById('result-title').className   = 'result-title ' + o.cls;
+  document.getElementById('result-narration').textContent = o.text;
+
+  // Build decision log
+  let html = '<strong>DECISION LOG:</strong>';
+  gameDecisions.forEach(d => {
+    const cls = d.delta > 2 ? 'good' : d.delta < -2 ? 'bad' : 'zero';
+    const sign = d.delta > 0 ? '+' : '';
+    html += `<div class="score-item ${cls}">
+      <span>${d.text.length > 55 ? d.text.slice(0,55) + '…' : d.text}</span>
+      <span>${sign}${d.delta}</span>
+    </div>`;
+  });
+  html += `<div class="score-total"><span>Final Patient Score</span><span>${currentScore} / 100</span></div>`;
+  document.getElementById('score-breakdown').innerHTML = html;
+
+  document.getElementById('result-overlay').style.display = 'flex';
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  const btns = [...document.querySelectorAll('.choice-btn:not(:disabled)')];
+  const idx  = e.key.toUpperCase().charCodeAt(0) - 65;
+  if (idx >= 0 && idx < btns.length) btns[idx].click();
+});
+</script>
+</body>
+</html>
